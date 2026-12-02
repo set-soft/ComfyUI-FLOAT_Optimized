@@ -49,7 +49,8 @@ class Wav2Vec2ForSpeechClassification(Wav2Vec2PreTrainedModel):
         self.wav2vec2 = Wav2Vec2Model(config)
         self.classifier = Wav2Vec2ClassificationHead(config)
 
-        self.init_weights()
+        # self.init_weights()   # old, breaks on Transformers 5
+        self.post_init()        # works on both 4.x and 5.x
 
     def freeze_feature_extractor(self):
         self.wav2vec2.feature_extractor._freeze_parameters()

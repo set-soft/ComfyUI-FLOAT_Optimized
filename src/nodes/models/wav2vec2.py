@@ -74,28 +74,18 @@ class Wav2VecModel(Wav2Vec2Model):
             )
 
         hidden_states, extract_features = self.feature_projection(extract_features)
-        self._mask_hidden_states(hidden_states, mask_time_indices=mask_time_indices, attention_mask=attention_mask)
+        hidden_states = self._mask_hidden_states(
+            hidden_states, mask_time_indices=mask_time_indices, attention_mask=attention_mask)
 
-        encoder_outputs = self.encoder(
-            hidden_states,
-            attention_mask=attention_mask,
-            output_attentions=output_attentions,
-            output_hidden_states=output_hidden_states,
-            return_dict=return_dict,
-        )
-
-        hidden_states = encoder_outputs[0]
+        hidden_states, all_hidden_states = self._run_encoder(hidden_states, attention_mask, output_hidden_states)
 
         if self.adapter is not None:
             hidden_states = self.adapter(hidden_states)
 
         if not return_dict:
-            return (hidden_states, ) + encoder_outputs[1:]
+            return (hidden_states, all_hidden_states)
 
-        return BaseModelOutput(
-                    last_hidden_state=hidden_states,
-                    hidden_states=encoder_outputs.hidden_states,
-                    attentions=encoder_outputs.attentions)
+        return BaseModelOutput(last_hidden_state=hidden_states, hidden_states=all_hidden_states)
 
     def feature_extract(
         self,
@@ -156,29 +146,49 @@ class Wav2VecModel(Wav2Vec2Model):
 
         hidden_states, extract_features = self.feature_projection(extract_features)
         hidden_states = self._mask_hidden_states(
-            hidden_states, mask_time_indices=mask_time_indices, attention_mask=attention_mask
-        )
+            hidden_states, mask_time_indices=mask_time_indices, attention_mask=attention_mask)
 
-        encoder_outputs = self.encoder(
-            hidden_states,
-            attention_mask=attention_mask,
-            output_attentions=output_attentions,
-            output_hidden_states=output_hidden_states,
-            return_dict=return_dict,
-        )
-
-        hidden_states = encoder_outputs[0]
+        hidden_states, all_hidden_states = self._run_encoder(hidden_states, attention_mask, output_hidden_states)
 
         if self.adapter is not None:
             hidden_states = self.adapter(hidden_states)
 
         if not return_dict:
-            return (hidden_states, ) + encoder_outputs[1:]
-        return BaseModelOutput(
-            last_hidden_state=hidden_states,
-            hidden_states=encoder_outputs.hidden_states,
-            attentions=encoder_outputs.attentions,
-        )
+            return (hidden_states, all_hidden_states)
+
+        return BaseModelOutput(last_hidden_state=hidden_states, hidden_states=all_hidden_states)
+
+    def _run_encoder(self, hidden_states, attention_mask, output_hidden_states):
+        """
+        Runs the encoder and returns (last_hidden_state, hidden_states_tuple_or_None).
+        Hidden states are captured with hooks because Transformers 5 no longer
+        guarantees that the encoder returns them.
+        """
+        captured = []
+        handles = []
+        if output_hidden_states:
+            layers = self.encoder.layers
+            # hidden_states[0]: the input to the first transformer layer
+            handles.append(layers[0].register_forward_pre_hook(
+                lambda m, args, kwargs: captured.append(args[0] if args else kwargs["hidden_states"]),
+                with_kwargs=True))
+            # hidden_states[1:]: the output of each layer
+            for layer in layers:
+                handles.append(layer.register_forward_hook(
+                    lambda m, i, o: captured.append(o[0] if isinstance(o, tuple) else o)))
+        try:
+            out = self.encoder(hidden_states, attention_mask=attention_mask)
+        finally:
+            for h in handles:
+                h.remove()
+
+        last = out[0] if (isinstance(out, tuple) or hasattr(out, "to_tuple")) else out
+        if not output_hidden_states:
+            return last, None
+        if getattr(self.config, "do_stable_layer_norm", False):
+            # In 4.x the final entry is the layer-normed output
+            captured[-1] = last
+        return last, tuple(captured)
 
 
 def linear_interpolation(features, seq_len):
