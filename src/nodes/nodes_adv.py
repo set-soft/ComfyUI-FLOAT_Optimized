@@ -706,7 +706,8 @@ class FloatSampleMotionSequenceRD:
                 "float_pipe": ("FLOAT_PIPE",),
                 "a_cfg_scale": ("FLOAT", {"default": 2.0, "min": 0.0, "max": 10.0, "step": 0.1}),
                 "e_cfg_scale": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 10.0, "step": 0.1}),
-                "seed": ("INT", {"default": 62064758300528, "min": 0, "max": 0xffffffffffffffff}),
+                "seed": ("INT", {"default": 62064758300528, "min": 0, "max": 2**53 - 1, "control_after_generate": False}),
+                "discard": ("STRING", {"default": "None", "tooltip": "Workaround for ComfyUI frontend bug"}),
             }
         }
 
@@ -720,7 +721,7 @@ class FloatSampleMotionSequenceRD:
 
     def sample_rd_sequence(self, r_s_latent: torch.Tensor, wa_latent: torch.Tensor,
                            audio_num_frames: int, we_latent: torch.Tensor, float_pipe: InferenceAgent,
-                           a_cfg_scale: float, e_cfg_scale: float, seed: int):
+                           a_cfg_scale: float, e_cfg_scale: float, seed: int, discard: str):
         agent = float_pipe
         opt = agent.opt
 

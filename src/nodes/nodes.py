@@ -156,7 +156,7 @@ class FloatProcess:
                 "fps": ("FLOAT", {"default": 25, "step": 1}),
                 "emotion": (EMOTIONS, {"default": "none"}),
                 "face_align": ("BOOLEAN", {"default": True}, ),
-                "seed": ("INT", {"default": 62064758300528, "min": 0, "max": 0xffffffffffffffff}),
+                "seed": ("INT", {"default": 62064758300528, "min": 0, "max": 2**53 - 1}),
             },
         }
 

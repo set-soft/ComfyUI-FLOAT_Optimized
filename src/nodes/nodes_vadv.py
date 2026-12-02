@@ -606,8 +606,12 @@ class FloatSampleMotionSequenceRD_VA:  # Changed class name slightly
                     "tooltip": "If true, the 'seed' input will be used to generate reproducible noise. "
                     "If false, behavior depends on the seed value."}),
                 "seed": ("INT", {
-                    "default": base_opts.seed, "min": 0, "max": 0xffffffffffffffff,
+                    "default": base_opts.seed, "min": 0, "max": 2**53 - 1,
+                    "control_after_generate": False,
                     "tooltip": "The seed for the random noise generator used by the ODE sampler."}),
+                "discard": ("STRING", {
+                    "default": "None",
+                    "tooltip": "Workaround for ComfyUI frontend bug"}),
             }
         }
 
@@ -620,7 +624,7 @@ class FloatSampleMotionSequenceRD_VA:  # Changed class name slightly
                               a_cfg_scale: float, r_cfg_scale: float, e_cfg_scale: float, include_r_cfg: bool,
                               nfe: int, torchdiffeq_ode_method: str, ode_atol: float, ode_rtol: float,
                               audio_dropout_prob: float, ref_dropout_prob: float, emotion_dropout_prob: float,
-                              fix_noise_seed: bool, seed: int):
+                              fix_noise_seed: bool, seed: int, discard: str):
 
         # --- Get parameters from the loaded fmt_model and its construction options ---
         # fmt_model.final_construction_options should be a dict-like snapshot of the opt used to build it
